@@ -1,0 +1,49 @@
+
+name: Build Member Portal Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Flutter source ZIP
+        run: |
+          mkdir -p /tmp/member-portal
+          unzip -q member_portal_flutter-1.0.2-fixed.zip -d /tmp/member-portal
+          rsync -a --exclude='.github/' /tmp/member-portal/ ./
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Android APK
+        run: flutter build apk --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: member-portal-android
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
