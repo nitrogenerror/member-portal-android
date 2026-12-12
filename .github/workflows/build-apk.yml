@@ -20,7 +20,7 @@ jobs:
       - name: Extract Flutter source ZIP
         run: |
           mkdir -p /tmp/member-portal
-          unzip -q e_library_uin_syekh_wasil_android_v1.0.5.zip -d /tmp/member-portal
+          unzip -q e_library_uin_syekh_wasil_android_v1.0.6.zip -d /tmp/member-portal
           rsync -a --exclude='.github/' /tmp/member-portal/ ./
 
       - name: Setup Java
