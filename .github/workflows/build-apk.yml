@@ -1,5 +1,5 @@
 
-name: Build Member Portal Android
+name: Build E-Library UIN Syekh Wasil Android
 
 on:
   workflow_dispatch:
@@ -17,11 +17,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Flutter source ZIP
+      - name: Extract source ZIP
         run: |
-          mkdir -p /tmp/member-portal
-          unzip -q e_library_uin_syekh_wasil_android_v1.0.6.zip -d /tmp/member-portal
-          rsync -a --exclude='.github/' /tmp/member-portal/ ./
+          set -e
+          ZIP_FILE="e_library_uin_syekh_wasil_android_v1.0.7.zip"
+
+          test -f "$ZIP_FILE"
+
+          mkdir -p /tmp/e-library-source
+
+          unzip -q -o "$ZIP_FILE" -d /tmp/e-library-source
+
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            /tmp/e-library-source/ "$GITHUB_WORKSPACE"/
+
+          test -f pubspec.yaml
+          test -f lib/main.dart
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -38,12 +51,16 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build Android APK
+      - name: Check Dart code
+        run: flutter analyze
+
+      - name: Build APK
         run: flutter build apk --debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: member-portal-android
+          name: e-library-uin-syekh-wasil
           path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
           retention-days: 14
