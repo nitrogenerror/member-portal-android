@@ -20,7 +20,7 @@ jobs:
       - name: Extract source ZIP
         run: |
           set -e
-          ZIP_FILE="e_library_uin_syekh_wasil_android_v1.0.7.zip"
+          ZIP_FILE="e_library_uin_syekh_wasil_android_v1.0.8.zip"
 
           test -f "$ZIP_FILE"
 
