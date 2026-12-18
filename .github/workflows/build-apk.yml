@@ -33,8 +33,34 @@ jobs:
           mkdir -p "$RUNNER_TEMP/e-library-source" app-source
 
           mapfile -t DIRECT_PUBSPEC_FILES < <(find . -path './.git' -prune -o -path './app-source' -prune -o -type f -name pubspec.yaml -print)
+          mapfile -t NAMED_ZIP_CANDIDATES < <(find . -path './.git' -prune -o -type f -name 'e_library_uin_syekh_wasil_android_v1.0.16_api_recovery_fix_v3.zip' -print)
+
           if [ "${#DIRECT_PUBSPEC_FILES[@]}" -eq 1 ]; then
             PROJECT_ROOT="$(dirname "${DIRECT_PUBSPEC_FILES[0]}")"
+          elif [ "${#NAMED_ZIP_CANDIDATES[@]}" -eq 1 ]; then
+            ZIP_FILE="${NAMED_ZIP_CANDIDATES[0]}"
+            python3 - "$ZIP_FILE" "$RUNNER_TEMP/e-library-source" <<'PYTHON'
+          import pathlib, sys, zipfile
+          archive = pathlib.Path(sys.argv[1])
+          destination = pathlib.Path(sys.argv[2]).resolve()
+          with zipfile.ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP rusak: {bad}")
+              for item in zf.infolist():
+                  target = (destination / item.filename).resolve()
+                  if destination not in target.parents and target != destination:
+                      raise SystemExit(f"Unsafe ZIP path: {item.filename}")
+              zf.extractall(destination)
+          PYTHON
+
+            mapfile -t EXTRACTED_PUBSPEC_FILES < <(find "$RUNNER_TEMP/e-library-source" -maxdepth 6 -type f -name pubspec.yaml -print)
+            if [ "${#EXTRACTED_PUBSPEC_FILES[@]}" -ne 1 ]; then
+              echo "ZIP harus berisi tepat satu proyek Flutter."
+              printf 'Ditemukan: %s\n' "${EXTRACTED_PUBSPEC_FILES[@]:-tidak ada}"
+              exit 1
+            fi
+            PROJECT_ROOT="$(dirname "${EXTRACTED_PUBSPEC_FILES[0]}")"
           else
             mapfile -t ZIP_CANDIDATES < <(find . -path './.git' -prune -o -type f -name '*.zip' -print)
             if [ "${#ZIP_CANDIDATES[@]}" -ne 1 ]; then
