@@ -30,15 +30,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t ZIP_CANDIDATES < <(find . -maxdepth 1 -type f -name 'e_library_uin_syekh_wasil_android_v1.0.16_api_recovery_fix_v3.zip' -print)
-          if [ "${#ZIP_CANDIDATES[@]}" -ne 1 ]; then
-            echo "Harus ada tepat satu ZIP e_library_uin_syekh_wasil_android_v1.0.16_api_recovery_fix_v3.zip di root repository."
-            printf 'Ditemukan: %s\\n' "${ZIP_CANDIDATES[@]:-tidak ada}"
-            exit 1
-          fi
-          ZIP_FILE="${ZIP_CANDIDATES[0]}"
           mkdir -p "$RUNNER_TEMP/e-library-source" app-source
-          python3 - "$ZIP_FILE" "$RUNNER_TEMP/e-library-source" <<'PYTHON'
+
+          mapfile -t DIRECT_PUBSPEC_FILES < <(find . -path './.git' -prune -o -path './app-source' -prune -o -type f -name pubspec.yaml -print)
+          if [ "${#DIRECT_PUBSPEC_FILES[@]}" -eq 1 ]; then
+            PROJECT_ROOT="$(dirname "${DIRECT_PUBSPEC_FILES[0]}")"
+          else
+            mapfile -t ZIP_CANDIDATES < <(find . -path './.git' -prune -o -type f -name '*.zip' -print)
+            if [ "${#ZIP_CANDIDATES[@]}" -ne 1 ]; then
+              echo "Tidak dapat menemukan tepat satu proyek Flutter atau ZIP sumber Android."
+              echo "ZIP ditemukan: ${ZIP_CANDIDATES[*]:-tidak ada}"
+              echo "Proyek langsung ditemukan: ${DIRECT_PUBSPEC_FILES[*]:-tidak ada}"
+              exit 1
+            fi
+
+            ZIP_FILE="${ZIP_CANDIDATES[0]}"
+            python3 - "$ZIP_FILE" "$RUNNER_TEMP/e-library-source" <<'PYTHON'
           import pathlib, sys, zipfile
           archive = pathlib.Path(sys.argv[1])
           destination = pathlib.Path(sys.argv[2]).resolve()
@@ -52,13 +59,16 @@ jobs:
                       raise SystemExit(f"Unsafe ZIP path: {item.filename}")
               zf.extractall(destination)
           PYTHON
-          mapfile -t PUBSPEC_FILES < <(find "$RUNNER_TEMP/e-library-source" -maxdepth 5 -type f -name pubspec.yaml -print)
-          if [ "${#PUBSPEC_FILES[@]}" -ne 1 ]; then
-            echo "ZIP harus berisi tepat satu proyek Flutter (pubspec.yaml)."
-            printf 'Ditemukan: %s\n' "${PUBSPEC_FILES[@]:-tidak ada}"
-            exit 1
+
+            mapfile -t EXTRACTED_PUBSPEC_FILES < <(find "$RUNNER_TEMP/e-library-source" -maxdepth 6 -type f -name pubspec.yaml -print)
+            if [ "${#EXTRACTED_PUBSPEC_FILES[@]}" -ne 1 ]; then
+              echo "ZIP harus berisi tepat satu proyek Flutter."
+              printf 'Ditemukan: %s\n' "${EXTRACTED_PUBSPEC_FILES[@]:-tidak ada}"
+              exit 1
+            fi
+            PROJECT_ROOT="$(dirname "${EXTRACTED_PUBSPEC_FILES[0]}")"
           fi
-          PROJECT_ROOT="$(dirname "${PUBSPEC_FILES[0]}")"
+
           cp -a "$PROJECT_ROOT/." app-source/
           test -f app-source/pubspec.lock
           test -f app-source/lib/main.dart
