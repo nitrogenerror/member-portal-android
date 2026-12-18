@@ -35,8 +35,16 @@ jobs:
           mapfile -t DIRECT_PUBSPEC_FILES < <(find . -path './.git' -prune -o -path './app-source' -prune -o -type f -name pubspec.yaml -print)
           mapfile -t NAMED_ZIP_CANDIDATES < <(find . -path './.git' -prune -o -type f -name 'e_library_uin_syekh_wasil_android_v1.0.16_api_recovery_fix_v3.zip' -print)
 
-          if [ "${#DIRECT_PUBSPEC_FILES[@]}" -eq 1 ]; then
-            PROJECT_ROOT="$(dirname "${DIRECT_PUBSPEC_FILES[0]}")"
+          DIRECT_PROJECT_ROOT=""
+          for candidate in "${DIRECT_PUBSPEC_FILES[@]}"; do
+            candidate_root="$(dirname "$candidate")"
+            if [ -f "$candidate_root/lib/main.dart" ]; then
+              DIRECT_PROJECT_ROOT="$candidate_root"
+            fi
+          done
+
+          if [ -n "$DIRECT_PROJECT_ROOT" ]; then
+            PROJECT_ROOT="$DIRECT_PROJECT_ROOT"
           elif [ "${#NAMED_ZIP_CANDIDATES[@]}" -eq 1 ]; then
             ZIP_FILE="${NAMED_ZIP_CANDIDATES[0]}"
             python3 - "$ZIP_FILE" "$RUNNER_TEMP/e-library-source" <<'PYTHON'
@@ -54,13 +62,23 @@ jobs:
               zf.extractall(destination)
           PYTHON
 
-            mapfile -t EXTRACTED_PUBSPEC_FILES < <(find "$RUNNER_TEMP/e-library-source" -maxdepth 6 -type f -name pubspec.yaml -print)
-            if [ "${#EXTRACTED_PUBSPEC_FILES[@]}" -ne 1 ]; then
-              echo "ZIP harus berisi tepat satu proyek Flutter."
-              printf 'Ditemukan: %s\n' "${EXTRACTED_PUBSPEC_FILES[@]:-tidak ada}"
+            mapfile -t EXTRACTED_PUBSPEC_FILES < <(find "$RUNNER_TEMP/e-library-source" -type f -name pubspec.yaml -print)
+            EXTRACTED_PROJECT_ROOT=""
+            for candidate in "${EXTRACTED_PUBSPEC_FILES[@]}"; do
+              candidate_root="$(dirname "$candidate")"
+              if [ -f "$candidate_root/lib/main.dart" ]; then
+                EXTRACTED_PROJECT_ROOT="$candidate_root"
+              fi
+            done
+            if [ -z "$EXTRACTED_PROJECT_ROOT" ]; then
+              echo "ZIP tidak memuat proyek Flutter yang valid."
+              echo "pubspec.yaml ditemukan:"
+              printf '  %s\n' "${EXTRACTED_PUBSPEC_FILES[@]:-tidak ada}"
+              echo "Isi ZIP yang diekstrak:"
+              find "$RUNNER_TEMP/e-library-source" -maxdepth 3 -type f | sort | sed 's#^#  #'
               exit 1
             fi
-            PROJECT_ROOT="$(dirname "${EXTRACTED_PUBSPEC_FILES[0]}")"
+            PROJECT_ROOT="$EXTRACTED_PROJECT_ROOT"
           else
             mapfile -t ZIP_CANDIDATES < <(find . -path './.git' -prune -o -type f -name '*.zip' -print)
             if [ "${#ZIP_CANDIDATES[@]}" -ne 1 ]; then
@@ -86,13 +104,23 @@ jobs:
               zf.extractall(destination)
           PYTHON
 
-            mapfile -t EXTRACTED_PUBSPEC_FILES < <(find "$RUNNER_TEMP/e-library-source" -maxdepth 6 -type f -name pubspec.yaml -print)
-            if [ "${#EXTRACTED_PUBSPEC_FILES[@]}" -ne 1 ]; then
-              echo "ZIP harus berisi tepat satu proyek Flutter."
-              printf 'Ditemukan: %s\n' "${EXTRACTED_PUBSPEC_FILES[@]:-tidak ada}"
+            mapfile -t EXTRACTED_PUBSPEC_FILES < <(find "$RUNNER_TEMP/e-library-source" -type f -name pubspec.yaml -print)
+            EXTRACTED_PROJECT_ROOT=""
+            for candidate in "${EXTRACTED_PUBSPEC_FILES[@]}"; do
+              candidate_root="$(dirname "$candidate")"
+              if [ -f "$candidate_root/lib/main.dart" ]; then
+                EXTRACTED_PROJECT_ROOT="$candidate_root"
+              fi
+            done
+            if [ -z "$EXTRACTED_PROJECT_ROOT" ]; then
+              echo "ZIP tidak memuat proyek Flutter yang valid."
+              echo "pubspec.yaml ditemukan:"
+              printf '  %s\n' "${EXTRACTED_PUBSPEC_FILES[@]:-tidak ada}"
+              echo "Isi ZIP yang diekstrak:"
+              find "$RUNNER_TEMP/e-library-source" -maxdepth 3 -type f | sort | sed 's#^#  #'
               exit 1
             fi
-            PROJECT_ROOT="$(dirname "${EXTRACTED_PUBSPEC_FILES[0]}")"
+            PROJECT_ROOT="$EXTRACTED_PROJECT_ROOT"
           fi
 
           cp -a "$PROJECT_ROOT/." app-source/
